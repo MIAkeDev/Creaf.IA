@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import '@fontsource/plus-jakarta-sans/latin-400.css';
 import '@fontsource/plus-jakarta-sans/latin-500.css';
 import '@fontsource/plus-jakarta-sans/latin-600.css';
@@ -11,6 +11,7 @@ import { AuthMenu } from '../auth/AuthMenu';
 // Completa estas rutas al crear las páginas y los perfiles sociales.
 const links: { services?: string; about?: string; instagram?: string; tiktok?: string } = {};
 const hero = `${import.meta.env.BASE_URL}avatar/creafia-hero-desk.webp`;
+const howVideo = `${import.meta.env.BASE_URL}video/CREAFIA_CHAT.mp4`;
 
 function EventIcon({ kind }: { kind: 'birthday' | 'wedding' | 'quince' | 'business' }) {
   const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -38,6 +39,25 @@ type Props = { onStart: () => void; transitioning: boolean };
 export function LandingPage({ onStart, transitioning }: Props) {
   const [showHow, setShowHow] = useState(false);
   const [headlineDone, setHeadlineDone] = useState(false);
+  const modalRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useLayoutEffect(() => {
+    if (!showHow) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeRef.current?.focus();
+    void videoRef.current?.play().catch(() => { /* Los controles permiten iniciar la reproducción si el navegador bloquea el audio automático. */ });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowHow(false);
+      if (event.key !== 'Tab' || !modalRef.current) return;
+      const focusable = [...modalRef.current.querySelectorAll<HTMLElement>('button, video[controls]')];
+      const first = focusable[0]; const last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => { document.removeEventListener('keydown', onKeyDown); videoRef.current?.pause(); previousFocus?.focus(); };
+  }, [showHow]);
   return <>
     <header className="landing-header"><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="CreafIA, inicio">creaf<span>ia</span><i/></a><PillNav activeHref={import.meta.env.BASE_URL} items={[{ label: 'Inicio', href: import.meta.env.BASE_URL }, { label: 'Servicios', href: links.services }, { label: 'Nosotros', href: links.about }]}/><AuthMenu/></header>
     <main className={`landing ${transitioning ? 'is-leaving' : ''}`}>
@@ -55,8 +75,8 @@ export function LandingPage({ onStart, transitioning }: Props) {
       <img className="landing-hero" src={hero} alt="Monito de peluche con auriculares cotizando un evento en su portátil"/>
       <div className="landing-event-card" aria-label="Ideas para cotizar: cumpleaños, boda, quinceañero y evento empresarial"><div className="landing-card-rays" aria-hidden="true"><i/><i/><i/></div>{([{ kind: 'birthday', label: 'Cumpleaños' }, { kind: 'wedding', label: 'Boda' }, { kind: 'quince', label: 'Quinceañero' }, { kind: 'business', label: 'Evento empresarial' }] as const).map((event, index) => <div className="landing-event-row" key={event.kind}><EventIcon kind={event.kind}/><span>{event.label}</span><span className={`landing-event-check ${index === 0 ? 'checked' : ''}`} aria-hidden="true">{index === 0 ? '✓' : ''}</span></div>)}</div>
       <button className="landing-down" type="button" aria-label="Ir a cómo funciona" onClick={() => document.getElementById('como-funciona')?.scrollIntoView({ behavior: 'smooth' })}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m7 12 9 9 9-9" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
-      {showHow && <div className="landing-modal-backdrop" role="presentation" onClick={() => setShowHow(false)}><section className="landing-modal" role="dialog" aria-modal="true" aria-labelledby="how-title" onClick={event => event.stopPropagation()}><button type="button" className="landing-modal-close" aria-label="Cerrar" onClick={() => setShowHow(false)}>×</button><h2 id="how-title">Así funciona CreafIA</h2><p>Cuéntanos qué evento imaginas, cuántas personas asistirán y tu presupuesto. Elige los servicios que te interesan y compara propuestas de proveedores registrados.</p><button type="button" className="landing-start" onClick={() => { setShowHow(false); onStart(); }}>Empezar</button></section></div>}
     </main>
+    {showHow && <div className="landing-modal-backdrop" role="presentation" onClick={() => setShowHow(false)}><section ref={modalRef} className="landing-modal landing-video-modal" role="dialog" aria-modal="true" aria-labelledby="how-title" onClick={event => event.stopPropagation()}><button ref={closeRef} type="button" className="landing-modal-close" aria-label="Cerrar video" onClick={() => setShowHow(false)}>×</button><h2 id="how-title">Así funciona CreafIA</h2><video ref={videoRef} src={howVideo} controls autoPlay playsInline preload="metadata" aria-label="Video explicativo de CreafIA"/></section></div>}
     <section className="landing-next" id="como-funciona" aria-labelledby="next-title"><div><span>Así de sencillo</span><h2 id="next-title">Cuéntanos tu idea.<br/>Compara opciones para celebrarla.</h2><p>Dinos qué evento planeas, tu presupuesto y los servicios que necesitas. CreafIA reúne propuestas de proveedores registrados para que elijas con calma.</p><button className="landing-start" type="button" onClick={onStart}>Empezar a cotizar</button></div></section>
   </>;
 }
