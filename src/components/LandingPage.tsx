@@ -9,7 +9,7 @@ import { PillNav } from './PillNav';
 import { AuthMenu } from '../auth/AuthMenu';
 
 // Completa estas rutas al crear las páginas y los perfiles sociales.
-const links: { services?: string; about?: string; instagram?: string; tiktok?: string } = {};
+const links: { services?: string; about?: string; instagram?: string; tiktok?: string } = { about: `${import.meta.env.BASE_URL}nosotros` };
 const hero = `${import.meta.env.BASE_URL}avatar/creafia-hero-desk.webp`;
 const howVideo = `${import.meta.env.BASE_URL}video/CREAFIA_CHAT.mp4`;
 

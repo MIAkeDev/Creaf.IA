@@ -41,6 +41,7 @@ function App() {
 const ProviderAdmin = lazy(() => import('./components/admin/ProviderAdmin'));
 const MyQuotes = lazy(() => import('./auth/MyQuotes'));
 const Profile = lazy(() => import('./auth/Profile'));
+const AboutPage = lazy(() => import('./components/AboutPage'));
 const adminPath = `${import.meta.env.BASE_URL}admin/providers`;
 const isAdmin = window.location.pathname.replace(/\/$/, '') === adminPath;
 function AdminRoute() {
@@ -50,4 +51,4 @@ function AdminRoute() {
   return <ProviderAdmin/>;
 }
 const path = window.location.pathname.replace(/\/$/, '');
-createRoot(document.getElementById('root')!).render(<React.StrictMode><AuthProvider><Suspense fallback={<p style={{ padding: 40 }}>Abriendo CreafIA…</p>}>{isAdmin ? <AdminRoute/> : path === `${import.meta.env.BASE_URL}my-quotes` ? <MyQuotes/> : path === `${import.meta.env.BASE_URL}profile` ? <Profile/> : <App/>}</Suspense><Notifications/></AuthProvider></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><AuthProvider><Suspense fallback={<p style={{ padding: 40 }}>Abriendo CreafIA…</p>}>{isAdmin ? <AdminRoute/> : path === `${import.meta.env.BASE_URL}my-quotes` ? <MyQuotes/> : path === `${import.meta.env.BASE_URL}profile` ? <Profile/> : path === `${import.meta.env.BASE_URL}nosotros` ? <AboutPage/> : <App/>}</Suspense><Notifications/></AuthProvider></React.StrictMode>);
