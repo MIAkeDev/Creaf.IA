@@ -8,12 +8,12 @@ import { ambiguityQuestions } from '../../shared/event-ambiguities.mjs';
 import { findProposals } from '../services/providers';
 import { categoryKey } from '../../shared/provider-validation.mjs';
 
-function restoredChat(): { messages: Message[]; conversationState: ReturnType<typeof createConversationState> } | null {
+function restoredChat(): { messages: Message[]; conversationState: ReturnType<typeof createConversationState>; quoteMode?: 'single' | 'multiple' } | null {
   if (!sessionStorage.getItem('creafia_pending_quote')) return null;
   try {
     const value = JSON.parse(sessionStorage.getItem('creafia_chat_draft') || 'null');
     if (!value || !Array.isArray(value.messages)) return null;
-    return { messages: value.messages, conversationState: value.conversationState };
+    return { messages: value.messages, conversationState: value.conversationState, quoteMode: value.quoteMode };
   } catch { return null; }
 }
 const restored = restoredChat();
@@ -27,6 +27,7 @@ export function useMonkeyState() {
   const [conversationState, setConversationState] = useState(restored?.conversationState ?? createConversationState());
   const { event: eventState, ambiguities: eventAmbiguities } = conversationState;
   const [servicePickerRequested, setServicePickerRequested] = useState(false);
+  const [quoteMode, setQuoteMode] = useState<'single' | 'multiple' | null>(restored ? restored.quoteMode ?? 'multiple' : null);
   const [proposalLoading, setProposalLoading] = useState(false);
   const [proposalError, setProposalError] = useState('');
   const [allowAlternatives, setAllowAlternatives] = useState(false);
@@ -45,8 +46,8 @@ export function useMonkeyState() {
   });
   useEffect(() => () => { controller.current?.abort(); clearTimeout(reaction.current); clearTimeout(idle.current); }, []);
   useEffect(() => {
-    if (messages.length) sessionStorage.setItem('creafia_chat_draft', JSON.stringify({ messages, conversationState }));
-  }, [messages, conversationState]);
+    if (messages.length) sessionStorage.setItem('creafia_chat_draft', JSON.stringify({ messages, conversationState, quoteMode }));
+  }, [messages, conversationState, quoteMode]);
   const activity = useCallback(() => {
     clearTimeout(idle.current);
     if (!locked.current) idle.current = setTimeout(() => {
@@ -66,9 +67,19 @@ export function useMonkeyState() {
   }
   async function sendMessage(text: string) {
     if (!text.trim() || locked.current || phase !== 'chat') return;
+    if (quoteMode === null && /^(?:hola|buenas|buenos días|buenas tardes|buenas noches)[!.\s]*$/i.test(text.trim())) {
+      setDraft('');
+      setMessages(list => [...list,
+        { type: 'text', id: ++nextMessageId.current, role: 'user', text: text.trim() },
+        { type: 'text', id: ++nextMessageId.current, role: 'assistant', text: '¡Hola! Te ayudo a cotizar tu evento. Elige si necesitas un servicio o varios; luego veremos opciones según tu presupuesto.' },
+      ]);
+      activity();
+      return;
+    }
     locked.current = true; clearTimeout(reaction.current); clearTimeout(idle.current); beforeReaction.current = null;
     const ac = new AbortController(); controller.current = ac;
     setBusy(true); setDraft('');
+    if (quoteMode === null) setQuoteMode('multiple');
     const userMessage = { type: 'text' as const, id: ++nextMessageId.current, role: 'user' as const, text: text.trim() };
     setMessages(list => [...list, userMessage]);
     try {
@@ -107,7 +118,7 @@ export function useMonkeyState() {
     reaction.current = setTimeout(() => { setState(beforeReaction.current ?? 'friendly'); beforeReaction.current = null; activity(); }, TIMINGS.empty);
   }
   function confirmServices(services: string[]) {
-    if (locked.current || phase !== 'chat' || !services.length) return;
+    if (locked.current || phase !== 'chat' || !services.length || (quoteMode === 'single' && services.length !== 1)) return;
     const updated = applyEventUpdates(eventState, { selectedServices: services });
     const updatedConversation = { ...conversationState, event: updated, expectedField: nextExpectedField(updated, conversationState.eventDateParts, eventAmbiguities) };
     clearTimeout(reaction.current);
@@ -182,15 +193,33 @@ export function useMonkeyState() {
     const fresh = createConversationState();
     lastProposalSearch.current = '';
     setConversationState(fresh);
-    setMessages([{ type: 'text', id: ++nextMessageId.current, role: 'assistant', text: `Vamos con una nueva cotización. ${conversationQuestion(fresh)}` }]);
+    setMessages([{ type: 'text', id: ++nextMessageId.current, role: 'assistant', text: 'Vamos con una nueva cotización. Elige si quieres cotizar un servicio o varios.' }]);
     setDraft('');
     setServicePickerRequested(false);
+    setQuoteMode(null);
     setAllowAlternatives(false);
     setProposalRevision(0);
     setProposalError('');
     setState('friendly');
   }
   const proposalActions = { onBudget: adjustBudget, onGuestCount: adjustGuestCount, onRemoveService: removeProposalService, onChangeDate: changeDate, onStartOver: startOver, onAlternatives: () => { if (!locked.current) setAllowAlternatives(true); }, onRetry: () => { if (!locked.current) setProposalRevision(current => current + 1); } };
+  function chooseQuoteMode(mode: 'single' | 'multiple', service?: string) {
+    if (locked.current || phase !== 'chat' || isBusy) return;
+    if (mode === 'single' && !service) { setQuoteMode('single'); return; }
+    const fresh = createConversationState();
+    const event = service ? applyEventUpdates(fresh.event, { selectedServices: [service] }) : fresh.event;
+    const next = { ...fresh, event, expectedField: 'eventType' as const };
+    setQuoteMode(mode);
+    setConversationState(next);
+    setServicePickerRequested(false);
+    setMessages(list => [...list,
+      { type: 'text', id: ++nextMessageId.current, role: 'user', text: service ? `Quiero cotizar solo ${service}.` : 'Quiero cotizar varios servicios.' },
+      { type: 'text', id: ++nextMessageId.current, role: 'assistant', text: service
+        ? `Anoté ${service}. Para buscar opciones adecuadas, ¿qué tipo de evento estás planeando? Por ejemplo, un cumpleaños, matrimonio o quinceañero.`
+        : 'Te ayudaré a comparar varios servicios según tu presupuesto. Para empezar, ¿qué tipo de evento estás planeando? Por ejemplo, un cumpleaños, matrimonio o quinceañero.' },
+    ]);
+    activity();
+  }
   function changeDraft(value: string) { setDraft(value); if (!locked.current && value.trim()) setState('friendly'); activity(); }
-  return { state, phase, messages, draft, isBusy, eventState, conversationState, servicePickerRequested, proposalLoading, proposalError, proposalActions, missingFields: getMissingFields(eventState), eventStatus: eventAmbiguities.length || Object.keys(conversationState.eventDateParts).length ? 'collecting' : getEventStatus(eventState), wakeUp, sendMessage, confirmServices, reactToEmptyTap, setDraft: changeDraft, activity };
+  return { state, phase, messages, draft, isBusy, eventState, conversationState, quoteMode, chooseQuoteMode, servicePickerRequested, proposalLoading, proposalError, proposalActions, missingFields: getMissingFields(eventState), eventStatus: eventAmbiguities.length || Object.keys(conversationState.eventDateParts).length ? 'collecting' : getEventStatus(eventState), wakeUp, sendMessage, confirmServices, reactToEmptyTap, setDraft: changeDraft, activity };
 }

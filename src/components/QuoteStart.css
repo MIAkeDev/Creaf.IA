@@ -1,0 +1,13 @@
+.quote-start { width: min(100%, 650px); margin: 8px auto 24px; padding: 25px; border: 1px solid #cfe6eb; border-radius: 25px; background: #ffffffd9; box-shadow: 0 14px 45px #487e8d14; color: #31515b; }
+.quote-start-title, .quote-start legend { display: block; margin: 0 0 8px; font-size: 20px; font-weight: 700; color: #27454e; }
+.quote-start p { margin: 0 0 17px; font-size: 16px; line-height: 1.55; }
+.quote-start small { display: block; margin-top: 15px; font-size: 14px; color: #617e87; }
+.quote-start-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.quote-start-actions button { min-height: 48px; }
+.quote-start fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.quote-start-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; max-height: 210px; overflow-y: auto; margin: 0 0 18px; }
+.quote-start-list label { display: flex; align-items: center; gap: 11px; min-height: 45px; padding: 9px 12px; border: 1px solid #d4e6ea; border-radius: 14px; cursor: pointer; background: #f8fcfd; font-size: 15px; }
+.quote-start-list label.is-selected { border-color: #75afb9; background: #e5f5f6; }
+.quote-start-list input { accent-color: #287f84; flex: none; }
+.quote-start-back { display: block; margin: 14px 0 0; padding: 0; border: 0; background: none; color: #276e77; font-size: 14px; text-decoration: underline; cursor: pointer; }
+@media (max-width: 600px) { .quote-start { padding: 18px; } .quote-start-list { grid-template-columns: 1fr; max-height: min(28dvh, 220px); } .quote-start-actions button { flex: 1 1 150px; } }

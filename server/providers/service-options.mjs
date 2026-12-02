@@ -9,7 +9,7 @@ export function serviceOptions(providers, { eventType, city = '', guestCount } =
   for (const provider of providers) {
     if (!provider.active || (city && normalize(provider.city) !== normalize(city))) continue;
     for (const service of provider.services) {
-      if (!fitsEvent(service, eventType)) continue;
+      if (eventType !== '__all__' && !fitsEvent(service, eventType)) continue;
       const label = categoryLabel(service.category || provider.category); const key = categoryKey(label);
       if (!options.has(key)) options.set(key, { category: label, availableForGuests: false });
       if (guestCount == null || fitsCapacity(service, guestCount)) options.get(key).availableForGuests = true;

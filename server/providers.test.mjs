@@ -108,6 +108,18 @@ test('catálogo público muestra bartender en baby shower y avisa capacidad sin 
   assert.equal((await invoke(api, 'GET', '/api/service-options?eventType=babyShower&guestCount=oops')).status, 400);
 }));
 
+test('el primer selector reúne todas las categorías activas sin precios ni contactos', async () => withStore(async store => {
+  await store.create(bartender());
+  await store.create(provider('local'));
+  const api = createProviderApi({ store });
+  const result = await invoke(api, 'GET', '/api/service-options?eventType=__all__&city=Ilo');
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.options.map(item => item.category), ['Bartender / bebidas', 'Local']);
+  assertPublic(result.body);
+  assert(!JSON.stringify(result.body).includes('priceFrom'));
+  assert(!JSON.stringify(result.body).includes('whatsapp'));
+}));
+
 test('la conversación sugiere el catálogo real sin categorías fijas ni llamadas a IA', async () => {
   const handler = createChatHandler({}, { loadServiceOptions: async current => serviceOptions([bartender()], current), fetchImpl: () => { throw new Error('No debe llamar a IA'); } });
   const state = { ...shower, selectedServices: [] };
